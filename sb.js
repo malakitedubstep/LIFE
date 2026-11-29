@@ -1,4 +1,4 @@
-/* LIFE cloud sync via Supabase (no libraries). Provides the small slice of window.claude the app uses: db + user. */
+/* LIFE cloud sync via Supabase (no libraries). Provides the small slice of window.claude the app uses: db + user + assets (Supabase Storage bucket life-files). */
 (function(){
 var CFG=window.LIFE_SB||{url:'https://icodkvqolgtwiayzsfje.supabase.co',key:'sb_publishable_rm1btgs3h_aNojagaVbahw_D2XGLkY7'};
 var SK='life.sb.session';
@@ -68,12 +68,25 @@ function showLogin(){
    store(j);el.remove();done(true);}catch(x){m.style.color='#b02a2a';m.textContent='Can’t reach the cloud. Check your connection.';}});
  el.querySelector('#sbS').addEventListener('click',function(){skipped=true;el.remove();done(false);});
 }
+var BK='life-files';
+function rid(){var c='abcdefghijklmnopqrstuvwxyz0123456789',o='';for(var i=0;i<20;i++)o+=c[Math.floor(Math.random()*36)];return o;}
+var assets={
+ upload:async function(blob){var path=sess.uid+'/'+rid();var r=await req('/storage/v1/object/'+BK+'/'+path,{method:'POST',headers:{'Content-Type':blob.type||'application/octet-stream','x-upsert':'false'},body:blob},await token());
+  if(r.status===401){await refresh();r=await req('/storage/v1/object/'+BK+'/'+path,{method:'POST',headers:{'Content-Type':blob.type||'application/octet-stream'},body:blob},sess.access);}
+  if(!r.ok){var t='';try{t=await r.text();}catch(e){}if(/bucket not found|not found/i.test(t)||r.status===404)throw err('capability_disabled','Photo storage is not set up yet');if(r.status===413)throw err('quota_exceeded','File too large');throw err('unavailable','http '+r.status+' '+t.slice(0,120));}
+  return {id:path};},
+ delete:async function(id){if(String(id).indexOf('/')<0)return;await authed('/storage/v1/object/'+BK+'/'+id,{method:'DELETE'});},
+ sign:async function(ids){ids=ids.filter(function(x){return String(x).indexOf('/')>0;});if(!ids.length)return {};
+  var r=await authed('/storage/v1/object/sign/'+BK,{method:'POST',body:JSON.stringify({expiresIn:86400,paths:ids})});var j=await r.json();var o={};
+  (j||[]).forEach(function(x){if(x&&x.signedURL&&!x.error)o[x.path]=CFG.url+'/storage/v1'+x.signedURL;});return o;}
+};
 var ns={
+ assets:assets,
  db:db,
  user:{id:async function(){return sess&&sess.uid||null;},me:async function(){return {id:sess&&sess.uid};},isOwner:async function(){return true;},canEdit:async function(){return true;}}
 };
 window.claude={use:async function(name){
- if(name!=='db'&&name!=='user')return null;
+ if(name!=='db'&&name!=='user'&&name!=='assets')return null;
  var ok=await ready();if(!ok)return null;
  try{await token();}catch(e){if(e.code==='not_signed_in'){skipped=false;return (await ready())?ns[name]:null;}return null;}
  return ns[name];}};
