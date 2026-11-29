@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="sb.js"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1155,7 +1156,7 @@ async function flush(){
       S.storageNote='Couldn’t reach the cloud — saved on this device, will retry';break;
      }
     }
-    if(ok){lastWritten[k]=j;S.storageNote='Synced to your Claude account';}
+    if(ok){lastWritten[k]=j;S.storageNote='Synced to the cloud';}
    }else{lastWritten[k]=j;S.storageNote=okLocal?'Saved in this browser':'Could not save — export a backup!';}
   }
  }finally{saving=false;}
@@ -1170,7 +1171,7 @@ async function initCloud(){
   const id=await user.id();if(!id)return;
   const col=db.collection('data/users/'+id);
   const snap=await withTimeout(col.get(),12000);
-  cloud={db,col};S.storage='cloud';S.storageNote='Synced to your Claude account';
+  cloud={db,col};S.storage='cloud';S.storageNote='Synced to the cloud';
   if(!snap.empty){
    const parts={};snap.docs.forEach(d=>{if(d.exists)parts[d.id]=d.data();});
    if(parts.core){S.state=assemble(parts);lastWritten={};Object.keys(parts).forEach(k=>lastWritten[k]=JSON.stringify(parts[k]));localSave(partition(S.state));render();}
